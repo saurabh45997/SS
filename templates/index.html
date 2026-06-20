@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="A premium tracker and Twitter/X sharing tool for BigQuery Release Notes. Fetch, filter, and share Google Cloud updates instantly.">
+    <title>BigQuery Release Notes Radar</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation / Quick Info -->
+        <aside class="app-sidebar">
+            <div class="sidebar-header">
+                <div class="logo-wrapper">
+                    <div class="logo-icon">
+                        <i class="fa-solid fa-database"></i>
+                        <span class="logo-pulse"></span>
+                    </div>
+                    <h1>BQ Radar</h1>
+                </div>
+                <p class="subtitle">BigQuery Release Tracker</p>
+            </div>
+            
+            <div class="sidebar-section">
+                <h2><i class="fa-solid fa-filter"></i> Filters</h2>
+                <div class="filter-group">
+                    <label for="search-input">Search Updates</label>
+                    <div class="search-wrapper">
+                        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                        <input type="text" id="search-input" placeholder="Search keywords..." autocomplete="off">
+                        <button id="clear-search" class="clear-btn" style="display: none;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="filter-group">
+                    <label>Update Types</label>
+                    <div class="type-filters" id="type-filters-container">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="sidebar-section statistics">
+                <h2><i class="fa-solid fa-chart-pie"></i> Statistics</h2>
+                <div class="stats-grid">
+                    <div class="stat-card" data-filter="all">
+                        <span class="stat-num" id="stat-total">0</span>
+                        <span class="stat-label">Total</span>
+                    </div>
+                    <div class="stat-card" data-filter="feature">
+                        <span class="stat-num" id="stat-features">0</span>
+                        <span class="stat-label">Features</span>
+                    </div>
+                    <div class="stat-card" data-filter="announcement">
+                        <span class="stat-num" id="stat-announcements">0</span>
+                        <span class="stat-label">Announcements</span>
+                    </div>
+                    <div class="stat-card" data-filter="issue">
+                        <span class="stat-num" id="stat-issues">0</span>
+                        <span class="stat-label">Issues</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="sidebar-footer">
+                <p>Google Cloud BigQuery Feeds</p>
+                <a href="https://docs.cloud.google.com/feeds/bigquery-release-notes.xml" target="_blank" class="feed-link">
+                    <i class="fa-solid fa-rss"></i> Raw XML Feed
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="app-main">
+            <!-- Header bar -->
+            <header class="main-header">
+                <div class="header-left">
+                    <h2>Release Feed</h2>
+                    <p id="feed-status" class="feed-status">Loading feed...</p>
+                </div>
+                <div class="header-actions">
+                    <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                        <i class="fa-solid fa-arrows-rotate btn-spinner" id="refresh-icon"></i>
+                        <span>Refresh Notes</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Grid Content Area -->
+            <div class="workspace-grid">
+                <!-- Left panel: List of release notes -->
+                <section class="notes-section">
+                    <div class="loading-overlay" id="loading-overlay">
+                        <div class="spinner-wrapper">
+                            <div class="radar-spinner"></div>
+                            <p>Scanning BigQuery Release Notes...</p>
+                        </div>
+                    </div>
+                    
+                    <div class="error-state" id="error-state" style="display: none;">
+                        <div class="error-icon">
+                            <i class="fa-solid fa-circle-exclamation"></i>
+                        </div>
+                        <h3>Failed to retrieve release notes</h3>
+                        <p id="error-message">Unknown error occurred.</p>
+                        <button id="retry-btn" class="btn btn-secondary">
+                            <i class="fa-solid fa-arrows-rotate"></i> Try Again
+                        </button>
+                    </div>
+
+                    <div class="empty-state" id="empty-state" style="display: none;">
+                        <div class="empty-icon">
+                            <i class="fa-solid fa-ghost"></i>
+                        </div>
+                        <h3>No updates found</h3>
+                        <p>Try modifying your search or category filters.</p>
+                        <button id="reset-filters-btn" class="btn btn-secondary">Reset Filters</button>
+                    </div>
+                    
+                    <div class="notes-timeline" id="notes-timeline">
+                        <!-- Populated by JS -->
+                    </div>
+                </section>
+
+                <!-- Right panel: Tweet composer and Social preview (sticky) -->
+                <section class="sharing-section">
+                    <div class="sharing-card">
+                        <div class="sharing-card-header">
+                            <h3><i class="fa-solid fa-feather-pointed"></i> Share Update</h3>
+                            <span class="active-badge" id="active-badge" style="display: none;">Ready</span>
+                        </div>
+                        
+                        <!-- Empty Composer State -->
+                        <div class="composer-empty-state" id="composer-empty-state">
+                            <i class="fa-brands fa-x-twitter large-icon"></i>
+                            <h4>Select a Release Note</h4>
+                            <p>Click on any release note card on the left to start customizing and sharing it as a Tweet.</p>
+                        </div>
+
+                        <!-- Active Composer State -->
+                        <div class="composer-active-state" id="composer-active-state" style="display: none;">
+                            <div class="selected-note-summary">
+                                <div class="summary-meta">
+                                    <span class="badge" id="selected-type-badge">Feature</span>
+                                    <span class="date" id="selected-date">June 17, 2026</span>
+                                </div>
+                                <p class="summary-snippet" id="selected-snippet">No update selected</p>
+                            </div>
+                            
+                            <!-- Edit panel -->
+                            <div class="tweet-composer-field">
+                                <div class="field-header">
+                                    <label for="tweet-textarea">Compose Tweet</label>
+                                    <button class="btn-text" id="auto-suggest-btn" title="Re-generate content">
+                                        <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Draft
+                                    </button>
+                                </div>
+                                <div class="textarea-wrapper">
+                                    <textarea id="tweet-textarea" rows="5" maxlength="500" placeholder="What's happening?"></textarea>
+                                </div>
+                                <div class="field-footer">
+                                    <div class="character-counter" id="char-counter">
+                                        <span id="char-current">0</span> / <span id="char-limit">280</span>
+                                        <div class="progress-ring-container">
+                                            <svg class="progress-ring" width="24" height="24">
+                                                <circle class="progress-ring__circle-bg" stroke="#334155" stroke-width="3" fill="transparent" r="9" cx="12" cy="12"/>
+                                                <circle class="progress-ring__circle" id="char-progress-circle" stroke="#10b981" stroke-width="3" fill="transparent" r="9" cx="12" cy="12"/>
+                                            </svg>
+                                        </div>
+                                    </div>
+                                    <span class="limit-warning" id="limit-warning" style="display: none;">Exceeds Twitter limit!</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Action Buttons -->
+                            <div class="composer-actions">
+                                <button id="copy-tweet-btn" class="btn btn-secondary flex-1">
+                                    <i class="fa-solid fa-copy"></i>
+                                    <span>Copy Text</span>
+                                </button>
+                                <button id="tweet-intent-btn" class="btn btn-x-twitter flex-2">
+                                    <i class="fa-brands fa-x-twitter"></i>
+                                    <span>Post on X</span>
+                                </button>
+                            </div>
+
+                            <!-- Social Preview -->
+                            <div class="social-preview-wrapper">
+                                <h4><i class="fa-solid fa-eye"></i> Simulated Preview</h4>
+                                <div class="twitter-card">
+                                    <div class="twitter-card-header">
+                                        <div class="twitter-avatar">
+                                            <i class="fa-solid fa-database"></i>
+                                        </div>
+                                        <div class="twitter-user-info">
+                                            <span class="user-name">Google BigQuery Feed</span>
+                                            <span class="user-handle">@BigQueryNotes</span>
+                                        </div>
+                                        <i class="fa-brands fa-x-twitter twitter-card-icon"></i>
+                                    </div>
+                                    <div class="twitter-card-body">
+                                        <p id="twitter-preview-text" class="preview-text">Drafting your update...</p>
+                                    </div>
+                                    <div class="twitter-card-footer">
+                                        <span><i class="fa-regular fa-comment"></i> 0</span>
+                                        <span><i class="fa-solid fa-arrows-rotate"></i> 0</span>
+                                        <span><i class="fa-regular fa-heart"></i> 0</span>
+                                        <span><i class="fa-regular fa-bookmark"></i></span>
+                                        <span><i class="fa-solid fa-arrow-up-from-bracket"></i></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Notification Toast -->
+    <div id="toast" class="toast">
+        <i class="fa-solid fa-check-circle toast-icon" id="toast-icon"></i>
+        <span id="toast-message">Copied to clipboard!</span>
+    </div>
+
+    <!-- Custom JS -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
